@@ -22,14 +22,31 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const raw = await req.text();
-  if (!verifyMetaSignature(raw, req.headers.get("x-hub-signature-256"))) return new Response("bad signature", { status: 401 });
+  if (!verifyMetaSignature(raw, req.headers.get("x-hub-signature-256"))) {
+    // Usually META_APP_SECRET belongs to a different app than the Page token. Record it so the dashboard can say so.
+    console.error("messenger webhook: bad signature", { secretSet: !!process.env.META_APP_SECRET, hasHeader: !!req.headers.get("x-hub-signature-256") });
+    try {
+      const ids = ((JSON.parse(raw) as MsgrWebhook).entry ?? []).map((e) => e.id);
+      for (const id of ids) {
+        await db
+          .update(channels)
+          .set({ meta: sql`${channels.meta} || ${JSON.stringify({ lastBadSignatureAt: new Date().toISOString() })}::jsonb` })
+          .where(and(eq(channels.type, "messenger"), eq(channels.externalId, id)));
+      }
+    } catch {}
+    return new Response("bad signature", { status: 401 });
+  }
   const body = JSON.parse(raw) as MsgrWebhook;
+  console.log("messenger webhook", { object: body.object, entries: body.entry?.map((e) => ({ page: e.id, events: e.messaging?.length ?? 0 })) });
   if (body.object !== "page") return new Response("ok");
 
   after(async () => {
     for (const entry of body.entry ?? []) {
       const [ch] = await db.select().from(channels).where(and(eq(channels.type, "messenger"), eq(channels.externalId, entry.id))).limit(1);
-      if (!ch || !ch.active) continue;
+      if (!ch || !ch.active) {
+        console.warn("messenger webhook: no active channel for page", entry.id);
+        continue;
+      }
       await db
         .update(channels)
         .set({ meta: sql`${channels.meta} || ${JSON.stringify({ lastWebhookAt: new Date().toISOString() })}::jsonb` })

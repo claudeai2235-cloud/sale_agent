@@ -7,7 +7,7 @@ import { appUrl } from "@/lib/notify";
 import { fmt } from "@/lib/time";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { Badge, Card, Field, Input, PageHeader, Select, Toggle } from "@/components/ui";
-import { connectMessenger, connectTelegram, deleteChannel, regenerateLinkCode, removeAdminChat, saveAutoScan, scanMessengerBacklog, toggleChannel } from "../actions";
+import { connectMessenger, connectTelegram, deleteChannel, regenerateLinkCode, removeAdminChat, saveAutoScan, scanMessengerBacklog, toggleChannel, doctorMessenger } from "../actions";
 
 export default async function ChannelsPage({ params }: PageProps<"/t/[tenantId]/channels">) {
   const { tenantId } = await params;
@@ -67,6 +67,27 @@ export default async function ChannelsPage({ params }: PageProps<"/t/[tenantId]/
                   )}
                 </div>
                 {c.meta.lastScan?.error && <div className="truncate text-xs text-amber-700">⚠️ {c.meta.lastScan.error}</div>}
+                {c.type === "messenger" && c.meta.lastDoctor && (
+                  <details className="mt-1 text-xs" open={!c.meta.lastDoctor.ok}>
+                    <summary className={`cursor-pointer ${c.meta.lastDoctor.ok ? "text-emerald-700" : "text-red-600"}`}>
+                      🩺 Webhook စစ်ဆေးချက် ({fmt(c.meta.lastDoctor.at)}): {c.meta.lastDoctor.ok ? "အားလုံး အဆင်ပြေ" : "ပြဿနာ ရှိ"}
+                    </summary>
+                    <ul className="mt-1 space-y-0.5">
+                      {c.meta.lastDoctor.steps.map((st, i) => (
+                        <li key={i} className={st.ok ? "text-emerald-700" : "text-red-600"}>
+                          {st.ok ? "✅" : "❌"} <b>{st.title}</b> — {st.detail}
+                        </li>
+                      ))}
+                    </ul>
+                    {c.meta.lastDoctor.next.length > 0 && (
+                      <ul className="mt-1 list-disc pl-5 text-muted">
+                        {c.meta.lastDoctor.next.map((n, i) => (
+                          <li key={i}>{n}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </details>
+                )}
                 {c.type === "messenger" && (c.meta.lastScan?.imported ?? 0) > 0 && (
                   <div className="text-xs text-amber-700">Webhook က စာတချို့ လွတ်သွားလို့ Auto က ဆွဲဖြေပေးခဲ့ပါတယ် — Meta App ကို Live + Webhook “messages” subscribe ဖြစ်မဖြစ် စစ်ပါ</div>
                 )}
@@ -77,6 +98,13 @@ export default async function ChannelsPage({ params }: PageProps<"/t/[tenantId]/
                 ))}
               </div>
               <Badge tone={c.active ? "green" : "gray"}>{c.active ? "အလုပ်လုပ်နေ" : "ပိတ်ထား"}</Badge>
+              {c.type === "messenger" && (
+                <ActionForm action={doctorMessenger} className="contents">
+                  {hid}
+                  <input type="hidden" name="channelId" value={c.id} />
+                  <SubmitButton variant="ghost">🩺 Webhook စစ်ပြီး ပြင်မည်</SubmitButton>
+                </ActionForm>
+              )}
               {c.type === "messenger" && (
                 <ActionForm action={scanMessengerBacklog} className="contents">
                   {hid}

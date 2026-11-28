@@ -1,6 +1,7 @@
 "use server";
 
 import { scanMessengerChannel } from "@/lib/agent/backlog";
+import { messengerDoctor } from "@/lib/channels/messenger-doctor";
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
@@ -372,8 +373,25 @@ export async function connectMessenger(_: ActionResult, fd: FormData) {
       `Page ကို သိမ်းပြီးပါပြီ၊ ဒါပေမဲ့ App နဲ့ Subscribe မလုပ်နိုင်ပါ (${(e as Error).message})။ Token ကို pages_manage_metadata ခွင့်ပြုချက်နဲ့ ပြန်ထုတ်ပြီး ထပ်ချိတ်ပါ — (သို့) Meta App → Messenger → Webhooks မှာ ဒီ Page ကို Subscribe ကိုယ်တိုင် နှိပ်ပါ။`,
     );
   }
+  // Check & repair the whole webhook chain right away (app webhook, App Secret, Page subscription).
+  const report = await messengerDoctor(ch, true).catch(() => null);
   rp(tenant, "/channels");
-  return ok(`✅ “${me.name}” Page ချိတ်ဆက်ပြီးပါပြီ`);
+  if (report && !report.ok) {
+    const bad = report.steps.filter((x) => !x.ok).map((x) => `${x.title}: ${x.detail}`).join(" | ");
+    return ok(`✅ “${me.name}” ချိတ်ပြီး — ဒါပေမဲ့ Webhook ပြဿနာ ရှိနေ: ${bad}`);
+  }
+  return ok(`✅ “${me.name}” Page ချိတ်ဆက်ပြီး Webhook လည်း အဆင်သင့်ပါ`);
+}
+
+/** “🩺 Webhook စစ်ပြီး ပြင်မည်” — diagnoses and repairs why Messenger messages don't arrive. */
+export async function doctorMessenger(_: ActionResult, fd: FormData) {
+  const { tenant } = await ctx(fd);
+  const [ch] = await db.select().from(channels).where(and(eq(channels.id, str(fd, "channelId")), eq(channels.tenantId, tenant.id))).limit(1);
+  if (!ch || ch.type !== "messenger") return fail("Messenger channel မတွေ့ပါ");
+  const r = await messengerDoctor(ch, true);
+  rp(tenant, "/channels");
+  const fixed = r.steps.filter((x) => x.fixed).length;
+  return r.ok ? ok(`✅ Webhook အားလုံး အဆင်ပြေပါတယ်${fixed ? ` (${fixed} ခု ပြင်ပေးလိုက်)` : ""}`) : fail(`ပြဿနာ ${r.steps.filter((x) => !x.ok).length} ခု — အောက်က အသေးစိတ်ကို ကြည့်ပါ${fixed ? ` (${fixed} ခု ပြင်ပြီး)` : ""}`);
 }
 
 export async function toggleChannel(fd: FormData) {

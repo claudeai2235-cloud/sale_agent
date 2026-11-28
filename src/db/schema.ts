@@ -106,6 +106,10 @@ export type ChannelMeta = {
   lastScan?: { imported: number; answered: number; manual: number; error?: string; at: string; auto: boolean };
   /** Last time a webhook event arrived for this channel. */
   lastWebhookAt?: string;
+  /** Last webhook rejected because the signature didn't match META_APP_SECRET. */
+  lastBadSignatureAt?: string;
+  /** Last Messenger webhook diagnosis (see messenger-doctor). */
+  lastDoctor?: { at: string; ok: boolean; appId?: string; appName?: string; steps: { ok: boolean; title: string; detail: string; fixed?: boolean }[]; next: string[] };
 };
 
 export const channels = pgTable(
