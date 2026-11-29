@@ -108,6 +108,9 @@ export type ChannelMeta = {
   lastWebhookAt?: string;
   /** Last webhook rejected because the signature didn't match META_APP_SECRET. */
   lastBadSignatureAt?: string;
+  /** Last call from the n8n bridge, and the last alert it raised (for de-duplication). */
+  lastBridgeAt?: string;
+  lastBridgeAlert?: { key: string; at: string };
   /** Last Messenger webhook diagnosis (see messenger-doctor). */
   lastDoctor?: { at: string; ok: boolean; appId?: string; appName?: string; steps: { ok: boolean; title: string; detail: string; fixed?: boolean }[]; next: string[] };
 };

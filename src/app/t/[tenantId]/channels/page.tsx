@@ -59,6 +59,7 @@ export default async function ChannelsPage({ params }: PageProps<"/t/[tenantId]/
                 {c.lastError && <div className="truncate text-xs text-red-600">နောက်ဆုံး Error: {c.lastError}</div>}
                 <div className="text-xs text-muted">
                   📨 နောက်ဆုံး Webhook: {c.meta.lastWebhookAt ? fmt(c.meta.lastWebhookAt) : "မရောက်သေး"}
+                  {c.meta.lastBridgeAt && ` · 🔗 n8n Bridge: ${fmt(c.meta.lastBridgeAt)}`}
                   {c.meta.lastScan && (
                     <>
                       {" · "}🔄 နောက်ဆုံးစစ်: {fmt(c.meta.lastScan.at)} {c.meta.lastScan.auto ? "(Auto)" : "(Manual)"}
