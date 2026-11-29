@@ -280,6 +280,10 @@ async function handleTurn(customerId: string, pending: Message[], opts: { force?
 
   // Keyword triggers → immediate handoff without calling the AI.
   const combined = pending.map((m) => m.text).join("\n").toLowerCase();
+  // Privacy: a data-deletion request (see /data-deletion) always reaches a human admin.
+  if (/delete my data/.test(combined)) {
+    await startHandoff(tenant, s, customer, "custom", "🗑 Data deletion request (DELETE MY DATA) — ရက် ၃၀ အတွင်း ဖျက်ပေးရန်", combined, { silent: true });
+  }
   const kw = s.handoff.enabled ? s.handoff.keywords.find((k) => k.trim() && combined.includes(k.trim().toLowerCase())) : undefined;
   if (kw && !s.alwaysOn.enabled) {
     await markHandled(pendingIds);

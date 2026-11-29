@@ -37,7 +37,8 @@ export async function messengerDoctor(ch: Channel, fix: boolean): Promise<Doctor
   const steps: DoctorStep[] = [];
   const next: string[] = [];
   const token = decrypt(ch.token);
-  const callback = `${appUrl()}/api/webhooks/messenger`;
+  // MESSENGER_CALLBACK_URL lets Meta deliver webhooks through a relay (e.g. the n8n webhook) that forwards to Thiri.
+  const callback = process.env.MESSENGER_CALLBACK_URL?.trim() || `${appUrl()}/api/webhooks/messenger`;
   const secret = process.env.META_APP_SECRET ?? "";
   const verifyToken = process.env.META_VERIFY_TOKEN ?? "";
 
