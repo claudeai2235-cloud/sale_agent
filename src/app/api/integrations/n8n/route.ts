@@ -1,8 +1,8 @@
 import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { channels, tenants, type Channel, type Tenant } from "@/db/schema";
+import { channels, platformSettings, tenants, type Channel, type Tenant } from "@/db/schema";
 import { scanMessengerChannel } from "@/lib/agent/backlog";
 import { tenantServing } from "@/lib/agent/engine";
 import { tick } from "@/lib/agent/jobs";
@@ -55,7 +55,21 @@ export async function POST(req: Request) {
   if (!authorized(req)) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
   const body = (await req.json().catch(() => ({}))) as { action?: string; pageId?: string; message?: string; source?: string };
   const found = body.pageId ? await channelFor(String(body.pageId)) : null;
-  if (!found) return Response.json({ ok: false, error: `Messenger page ${body.pageId ?? "?"} is not connected in Thiri` }, { status: 404 });
+  if (!found) {
+    const error = `Messenger page ${body.pageId ?? "?"} is not connected in Thiri`;
+    // Nobody owns a missing Page, so tell the Super Admin — at most once every 30 minutes.
+    const claimed = await db
+      .update(platformSettings)
+      .set({ lastBridgeAlertAt: new Date() })
+      .where(and(eq(platformSettings.id, 1), or(isNull(platformSettings.lastBridgeAlertAt), lt(platformSettings.lastBridgeAlertAt, new Date(Date.now() - 30 * 60_000)))))
+      .returning({ id: platformSettings.id });
+    if (claimed.length) {
+      await notifySuperAdmin(
+        `⚠️ n8n Messenger Bridge: Page ${body.pageId ?? "?"} ကို Thiri မှာ ချိတ်ထားခြင်း မရှိတော့ပါ (ဖြုတ်ထား)။ Customer စာတွေ မဖြေနိုင်သေးပါ — Dashboard → Channels မှာ Page Access Token နဲ့ ပြန်ချိတ်ပါ။`,
+      ).catch((e) => console.error("super admin alert failed", e));
+    }
+    return Response.json({ ok: false, error }, { status: 404 });
+  }
   const { ch, tenant } = found;
   const at = new Date().toISOString();
   await db

@@ -29,6 +29,13 @@
       "when": 1795858440929,
       "tag": "0003_class_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796005830018,
+      "tag": "0004_bridge_alert",
+      "breakpoints": true
     }
   ]
 }

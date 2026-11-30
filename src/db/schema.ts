@@ -35,6 +35,8 @@ export const platformSettings = pgTable("platform_settings", {
   lastTickAt: timestamp("last_tick_at", { withTimezone: true }),
   lastLearnAt: timestamp("last_learn_at", { withTimezone: true }),
   lastBillingCheckAt: timestamp("last_billing_check_at", { withTimezone: true }),
+  /** Last "page not connected" alert from the n8n bridge (rate limit). */
+  lastBridgeAlertAt: timestamp("last_bridge_alert_at", { withTimezone: true }),
   updatedAt: updatedAt(),
 });
 

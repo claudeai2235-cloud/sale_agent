@@ -1,0 +1,1 @@
+ALTER TABLE "platform_settings" ADD COLUMN "last_bridge_alert_at" timestamp with time zone;
